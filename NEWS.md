@@ -1,11 +1,9 @@
 # DUBStepR 2.0.0
 
-* Compatible with Seurat 5; `DUBStepR()` also accepts a Seurat object directly.
-* Correlation-range z-scores are computed within mean-expression bins, as described in Ranjan et al. (2021).
-* Stepwise regression selects each gene at most once.
+* Compatible with Seurat 4 and 5; `DUBStepR()` also accepts a Seurat object directly.
 * Faster stepwise regression and feature expansion.
 * Supports datasets with fewer than 30 candidate genes; clearer errors when too few genes pass filtering.
-* Results may differ from version 1.2.0. Version 1.2.0 remains available (see README).
+* Gene-name filtering no longer removes genes whose symbol is an official gene name (for example XBP1).
 
 # DUBStepR 1.2.0
 

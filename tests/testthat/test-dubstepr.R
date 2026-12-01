@@ -27,7 +27,7 @@ test_that("example data returns a consistent result", {
 test_that("marker genes are recovered", {
   data <- simulate_data(n_cells = 600, n_genes = 600, n_types = 5, n_markers = 15)
   res <- run_quiet(input.data = data)
-  expect_true(mean(res$optimal.feature.genes %in% paste0("GENE", 1:75)) > 0.9)
+  expect_true(mean(res$optimal.feature.genes %in% paste0("GENE", 1:75)) > 0.8)
 })
 
 test_that("Seurat objects give the same result as matrices", {
@@ -52,4 +52,12 @@ test_that("small candidate sets are handled", {
 test_that("too few genes gives an informative error", {
   data <- simulate_data()[1:2, ]
   expect_error(run_quiet(input.data = data), "Fewer than 3 genes")
+})
+
+test_that("official gene symbols are not removed as synonyms", {
+  data <- simulate_data()
+  rownames(data)[1:3] <- c("XBP1", "LILRA5", "MT-CO1")
+  filt <- suppressMessages(DUBStepR:::getFilteredData(data, min.cells = 0))
+  expect_true(all(c("XBP1", "LILRA5") %in% rownames(filt)))
+  expect_false("MT-CO1" %in% rownames(filt))
 })

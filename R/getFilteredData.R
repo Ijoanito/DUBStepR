@@ -27,18 +27,18 @@ getFilteredData <- function(data, min.cells = 0.05*ncol(data), species = "human"
     
     # Mitochondrial genes
     mito_table <- subset(allgene_list[[species]], grepl(pattern = "^MT-", x = allgene_list[[species]]$Gene.name, ignore.case = TRUE))
-    mito_filter <- rownames(filt.data) %in% mito_table$Gene.stable.ID | rownames(filt.data) %in% mito_table$Gene.name | rownames(filt.data) %in% mito_table$Gene.Synonym
+    mito_filter <- matchGeneTable(rownames(filt.data), mito_table, species)
     
     # Ribosomal genes
     ribo_table <- subset(allgene_list[[species]], grepl(pattern = "^RPS|^RPL", x = allgene_list[[species]]$Gene.name, ignore.case = TRUE))
-    ribo_filter <- rownames(filt.data) %in% ribo_table$Gene.stable.ID | rownames(filt.data) %in% ribo_table$Gene.name | rownames(filt.data) %in% ribo_table$Gene.Synonym
+    ribo_filter <- matchGeneTable(rownames(filt.data), ribo_table, species)
       
     filt.data <- filt.data[!(mito_filter | ribo_filter), , drop = FALSE]
     
     # Remove pseudogenes
     ps_table <- subset(allgene_list[[species]], allgene_list[[species]]$Pseudogene.Status == "Pseudogene")
     
-    ps_filter <- rownames(filt.data) %in% ps_table$Gene.stable.ID | rownames(filt.data) %in% ps_table$Gene.name | rownames(filt.data) %in% ps_table$Gene.Synonym
+    ps_filter <- matchGeneTable(rownames(filt.data), ps_table, species)
     filt.data <- filt.data[!ps_filter, , drop = FALSE]
     
     message("Mitochondrial, Ribosomal and Pseudo Genes Filtering Done.")
@@ -48,4 +48,16 @@ getFilteredData <- function(data, min.cells = 0.05*ncol(data), species = "human"
     message(paste("Dimensions of filtered data: ",  dim(filt.data)[[1]], " x ", dim(filt.data)[[2]]))
     
     return(filt.data)
+}
+
+#' @title Match gene identifiers against a gene table
+#' @param genes gene identifiers (Ensembl IDs or symbols)
+#' @param table gene table with Gene.stable.ID, Gene.name and Gene.Synonym columns
+#' @param species species of the table
+#' @return logical vector; synonyms do not match genes that are official symbols of other genes
+#'
+matchGeneTable <- function(genes, table, species) {
+    genes %in% table$Gene.stable.ID |
+        genes %in% table$Gene.name |
+        (genes %in% table$Gene.Synonym & !(genes %in% official_names[[species]]))
 }

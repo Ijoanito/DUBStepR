@@ -24,20 +24,24 @@ getGGC <- function(data) {
     # Obtain correlation range
     rangeObj <- getCorrelationRange(correlation_matrix = correlation_matrix)
     
-    logRange <- log(1+rangeObj$range)[names(gene.mean)]
+    logRange <- log(1+rangeObj$range)
     
-    # Z-transform correlation range within each mean-expression bin
-    zRange <- stats::ave(x = logRange, gene.bins, FUN = function(x) {
-        if (length(x) < 2) return(0 * x)
-        s <- stats::sd(x)
-        if (!is.finite(s) || s == 0) return(0 * x)
-        (x - mean(x)) / s
+    # Z-transform correlation range
+    zRangeList <- tapply(X = logRange, INDEX = gene.bins, FUN = function(x){
+        (x - mean(x))/stats::sd(x)
     })
-    names(zRange) <- names(gene.mean)
     
-    if(all(zRange == 0)) {
+    if(all(is.na(zRangeList))) {
         stop("Feature correlation range could not be obtained.")
     }
+    
+    # Set NAs to 0
+    zRangeList <- lapply(zRangeList, function(x){
+        x[is.na(x)] <- 0
+        return(x)
+    })
+    zRange <- unlist(zRangeList)
+    names(zRange) <- unlist(lapply(strsplit(x = names(zRange), split = "\\]\\."), "[[", 2))
     
     # Obtain geneset with zRange > 0.7
     topGenes <- names(which(zRange > 0.7))
