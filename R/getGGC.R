@@ -24,30 +24,30 @@ getGGC <- function(data) {
     # Obtain correlation range
     rangeObj <- getCorrelationRange(correlation_matrix = correlation_matrix)
     
-    logRange <- log(1+rangeObj$range)
+    logRange <- log(1+rangeObj$range)[names(gene.mean)]
     
-    # Z-transform correlation range
-    zRangeList <- tapply(X = logRange, INDEX = gene.bins, FUN = function(x){
-        (x - mean(x))/stats::sd(x)
+    # Z-transform correlation range within each mean-expression bin
+    zRange <- stats::ave(x = logRange, gene.bins, FUN = function(x) {
+        if (length(x) < 2) return(0 * x)
+        s <- stats::sd(x)
+        if (!is.finite(s) || s == 0) return(0 * x)
+        (x - mean(x)) / s
     })
+    names(zRange) <- names(gene.mean)
     
-    if(all(is.na(zRangeList))) {
+    if(all(zRange == 0)) {
         stop("Feature correlation range could not be obtained.")
     }
-    
-    # Set NAs to 0
-    zRangeList <- lapply(zRangeList, function(x){
-        x[is.na(x)] <- 0
-        return(x)
-    })
-    zRange <- unlist(zRangeList)
-    names(zRange) <- unlist(lapply(strsplit(x = names(zRange), split = "\\]\\."), "[[", 2))
     
     # Obtain geneset with zRange > 0.7
     topGenes <- names(which(zRange > 0.7))
     
+    if (length(topGenes) < 3) {
+        stop("Fewer than 3 genes passed the correlation range threshold.")
+    }
+    
     # Reduce the GGC to use only these genes
-    ggc <- correlation_matrix[topGenes, topGenes]
+    ggc <- correlation_matrix[topGenes, topGenes, drop = FALSE]
     
     # Return as matrix
     return(list("corr.range" = zRange, "ggc" = methods::as(ggc, "dgCMatrix")))

@@ -97,8 +97,7 @@ findElbow <- function(y, ylab = "y values", plot = FALSE, returnIndex = TRUE) {
             ## to an endpoint
             ix <- lineMagnitude(px, py, x1, y1)
             iy <- lineMagnitude(px, py, x2, y2)
-            if(ix > iy)  ans <- iy
-            else ans <- ix
+            ans <- pmin(ix, iy)
         } else {
             ## Intersecting point is on the line, use the formula
             ix <- x1 + u * (x2 - x1)

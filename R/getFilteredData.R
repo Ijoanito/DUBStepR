@@ -11,7 +11,11 @@ getFilteredData <- function(data, min.cells = 0.05*ncol(data), species = "human"
     message(paste("Dimensions of input data:", dim(data)[[1]], "x", dim(data)[[2]]))
     
     # Filter data by gene expression
-    filt.data <- data[Matrix::rowSums(data > 0) > min.cells, ]
+    filt.data <- data[Matrix::rowSums(data > 0) > min.cells, , drop = FALSE]
+    
+    # Remove genes with constant expression
+    gene.var <- Matrix::rowSums(filt.data^2) / ncol(filt.data) - Matrix::rowMeans(filt.data)^2
+    filt.data <- filt.data[gene.var > 0, , drop = FALSE]
     
     message(" ")
     message("Expression Filtering Done.")
@@ -19,7 +23,7 @@ getFilteredData <- function(data, min.cells = 0.05*ncol(data), species = "human"
     # Remove mitochondrial, spike-in and ribosomal genes as they do not assist in cell type separation
     
     # Spike-in genes
-    filt.data <- filt.data[!grepl(pattern = "^ERCC-", x = rownames(filt.data), ignore.case = TRUE), ]
+    filt.data <- filt.data[!grepl(pattern = "^ERCC-", x = rownames(filt.data), ignore.case = TRUE), , drop = FALSE]
     
     # Mitochondrial genes
     mito_table <- subset(allgene_list[[species]], grepl(pattern = "^MT-", x = allgene_list[[species]]$Gene.name, ignore.case = TRUE))
@@ -29,13 +33,13 @@ getFilteredData <- function(data, min.cells = 0.05*ncol(data), species = "human"
     ribo_table <- subset(allgene_list[[species]], grepl(pattern = "^RPS|^RPL", x = allgene_list[[species]]$Gene.name, ignore.case = TRUE))
     ribo_filter <- rownames(filt.data) %in% ribo_table$Gene.stable.ID | rownames(filt.data) %in% ribo_table$Gene.name | rownames(filt.data) %in% ribo_table$Gene.Synonym
       
-    filt.data <- filt.data[!(mito_filter | ribo_filter), ]
+    filt.data <- filt.data[!(mito_filter | ribo_filter), , drop = FALSE]
     
     # Remove pseudogenes
     ps_table <- subset(allgene_list[[species]], allgene_list[[species]]$Pseudogene.Status == "Pseudogene")
     
     ps_filter <- rownames(filt.data) %in% ps_table$Gene.stable.ID | rownames(filt.data) %in% ps_table$Gene.name | rownames(filt.data) %in% ps_table$Gene.Synonym
-    filt.data <- filt.data[!ps_filter,]
+    filt.data <- filt.data[!ps_filter, , drop = FALSE]
     
     message("Mitochondrial, Ribosomal and Pseudo Genes Filtering Done.")
     

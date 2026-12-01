@@ -15,7 +15,7 @@ DUBStepR(
 )
 }
 \arguments{
-\item{input.data}{input gene expression matrix (genes x cells)}
+\item{input.data}{log-normalised gene expression matrix (genes x cells), or a Seurat object (the \code{"data"} layer of the default assay is used)}
 
 \item{min.cells}{minimum number of cells to filter genes out}
 
@@ -36,7 +36,9 @@ Returns optimal feature set
 DUBStepR - Obtain a list of feature genes to characterise cell types
 }
 \examples{
+\donttest{
 res <- DUBStepR(input.data = pbmc_norm_small_data)
+}
 
 }
 \author{

@@ -1,16 +1,25 @@
 Package: DUBStepR
 Type: Package
 Title: Correlation-Based Feature Selection for Single-Cell RNA Sequencing Data
-Version: 1.2.0
-Authors@R: c(person("Bobby", "Ranjan", email = "ranjan_bobby@gis.a-star.edu.sg", role = c("aut", "cre")), person("Kunal", "Mishra", email = "kunal006@e.ntu.edu.sg", role = "ctb"), person("Shyam", "Lab", email = "shyam_lab@gis.a-star.edu.sg", role = c("cph")), person("Bryan", "Hanson", email = "hanson@depauw.edu", role = "ctb"), person("Damian", "Coventry", email = "", role = "ctb"), person("Brandon", "Crosby", email = "", role = "ctb"), person("Gregoire", "Thomas", email = "", role = "ctb"))
-Maintainer: Bobby Ranjan <ranjan_bobby@gis.a-star.edu.sg>
-Description: Determining the optimal set of feature genes to characterise cell types in single-cell RNA sequencing data using stepwise regression on gene-gene correlations. <doi:10.1101/2020.10.07.330563>.
-License: MIT + file LICENSE
+Version: 2.0.0
+Authors@R: c(person("Bobby", "Ranjan", email = "ranjan_bobby@gis.a-star.edu.sg", role = "aut"),
+    person("Ignasius", "Joanito", email = "Ignasius_joanito_irwan@gis.a-star.edu.sg", role = c("aut", "cre")),
+    person("Kunal", "Mishra", email = "kunal006@e.ntu.edu.sg", role = "ctb"),
+    person("Shyam", "Lab", email = "shyam_lab@gis.a-star.edu.sg", role = "cph"),
+    person("Bryan", "Hanson", email = "hanson@depauw.edu", role = "ctb"),
+    person("Damian", "Coventry", role = "ctb"),
+    person("Brandon", "Crosby", role = "ctb"),
+    person("Gregoire", "Thomas", role = "ctb"))
+Description: Determining the optimal set of feature genes to characterise cell types in single-cell RNA sequencing data using stepwise regression on gene-gene correlations <doi:10.1038/s41467-021-26085-2>.
+License: file LICENSE
+URL: https://github.com/prabhakarlab/DUBStepR
+BugReports: https://github.com/prabhakarlab/DUBStepR/issues
 Encoding: UTF-8
 LazyData: true
-Imports: Matrix, matrixcalc, RANN, qlcMatrix, parallel, stats, Seurat, methods, graphics
+Imports: Matrix, RANN, qlcMatrix, stats, Seurat, SeuratObject, methods, graphics, utils
 RoxygenNote: 7.1.1
 Depends: 
     R (>= 3.5.0)
-Suggests: rmarkdown, knitr, hdf5r, dplyr
+Suggests: rmarkdown, knitr, hdf5r, dplyr, testthat (>= 3.0.0)
+Config/testthat/edition: 3
 VignetteBuilder: knitr

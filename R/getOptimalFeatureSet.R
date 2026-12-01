@@ -10,6 +10,10 @@
 #'
 getOptimalFeatureSet <- function(filt.data, ordered.genes, elbow.pt = 25, k = 10, num.pcs = 20, error = 0) {
 
+    # Seurat v3-style assays keep the supplied log-normalised values (Seurat >= 5)
+    op <- options(Seurat.object.assay.version = "v3")
+    on.exit(options(op), add = TRUE)
+    
     # Initialise variables
     mean_knn_vec <- c()
     minNumGenes = ""
@@ -17,7 +21,7 @@ getOptimalFeatureSet <- function(filt.data, ordered.genes, elbow.pt = 25, k = 10
     
     # Progress bar
     message("Determining optimal feature set...")
-    pb <- utils::txtProgressBar(min = elbow.pt, max = length(ordered.genes), style = 3)
+    pb <- utils::txtProgressBar(min = elbow.pt, max = max(length(ordered.genes), elbow.pt + 1), style = 3)
     
     # For each neighbour
     for(num_genes in seq(from = elbow.pt, to = length(ordered.genes), by = 25)) {

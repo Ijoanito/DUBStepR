@@ -6,148 +6,78 @@
 runStepwiseReg <- function(ggc) {
 
     # Initialize variables
-    ggc.cols <- ncol(ggc)
+    ggc <- as.matrix(ggc)
+    genes <- colnames(ggc)
     ggc.rows <- nrow(ggc)
-    ggc_centered <- ggc - Matrix::Matrix(data = Matrix::colMeans(ggc), ncol = ggc.cols, nrow = ggc.rows, byrow = TRUE)
-    step = 1
+    ggc_centered <- sweep(ggc, 2, colMeans(ggc))
     num_steps = 100
-    num_regressions = 30
-    step_seq = seq(from = step, to = num_steps, by = step)
-    scree_values <- c(matrixcalc::frobenius.norm(x = as.matrix(ggc_centered)))
+    num_regressions = min(30, ncol(ggc))
+    scree_values <- c(norm(ggc_centered, type = "F"))
     names(scree_values) <- c("0")
     feature_genes <- c()
     
-    # Progress bar
     message(" ")
     message("Running Stepwise Regression...")
-    pb <- utils::txtProgressBar(style = 3)
     
-    # For each step in the stepwise regression process
-    for(i in step_seq) {
-        if(i < num_regressions){
-            # Set progress bar
-            utils::setTxtProgressBar(pb = pb, value = i / num_regressions)
+    # X = G'G is computed once and updated exactly after each regression:
+    # regressing out gene g gives X <- X - x x' / X[g, g], with x = X[, g]
+    ggc_ggc <- crossprod(ggc_centered)
+    dimnames(ggc_ggc) <- list(genes, genes)
+    tol <- .Machine$double.eps * max(1, abs(diag(ggc_ggc)))
+    
+    for(i in seq_len(num_steps)) {
+        if(i < num_regressions) {
             
-            # Compute GGC'*GGC
-            #Crossprod saves time, but only at this step
-            ggc_ggc <- Matrix::crossprod(x = ggc_centered, y = ggc_centered)
-            dimnames(ggc_ggc) <- dimnames(ggc_centered)
+            # Variance explained by each gene not yet regressed out
+            gNormVec <- sqrt(abs(diag(ggc_ggc)))
+            varExpVec <- sqrt(rowSums(ggc_ggc^2)) / gNormVec
+            varExpVec[gNormVec^2 <= tol | !is.finite(varExpVec)] <- NA
+            varExpVec[feature_genes] <- NA
             
-            # Compute variance explained
-            gcNormVec <- apply(ggc_ggc, 1, function(x) {
-                matrixcalc::frobenius.norm(x)
-            })
-            
-            # Compute norm of gene vectors
-            gNormVec <- sqrt(abs(Matrix::diag(x = ggc_ggc)))
+            if (all(is.na(varExpVec))) {
+                num_regressions <- i
+                scree_values[paste0(i)] <- scree_values[length(scree_values)]
+                next
+            }
             
             # Select gene to regress out
-            varExpVec <- gcNormVec / gNormVec
-            regressed.genes <-
-                names(sort(varExpVec, decreasing = TRUE))[1:step]
+            regressed.gene <- names(which.max(varExpVec))
+            feature_genes <- c(feature_genes, regressed.gene)
+            scree_values[paste0(i)] <- varExpVec[regressed.gene]
             
-            # Add regressed gene to feature set
-            feature_genes <- union(feature_genes, regressed.genes)
+            # Update G'G to the residual after regressing out this gene
+            x <- ggc_ggc[, regressed.gene]
+            ggc_ggc <- ggc_ggc - tcrossprod(x) / x[regressed.gene]
             
-            # Obtain the variance explained by the regressed genes
-            regressed.g <- ggc_centered[, regressed.genes]
-            gtg <- as.numeric(t(regressed.g) %*% regressed.g)
-            explained <-
-                (regressed.g %*% t(ggc_ggc[regressed.genes, ])) / gtg
-            eps <- ggc_centered - explained
-            
-            # Append variance explained value to vector for scree plot
-            scree_values[paste0(i)] <- sum(varExpVec[regressed.genes])
-            
-            # Update the GGC to be the residual after regressing out these genes
-            ggc_centered = eps
-
         } else {
-            utils::setTxtProgressBar(pb = pb, value = i / num_regressions)
-            scree_values[paste0(i)] <- scree_values[num_regressions]
-            
+            scree_values[paste0(i)] <- scree_values[length(scree_values)]
         }
-        
     }
-    message(" ")
     message("Done.")
     
-    # Plot scree plot to see change in Frobenius norm over genes
-    scree_values <- scree_values[which(scree_values != 0)]
-    
     # Find elbow point
-    elbow_id <- findElbow(y = log(scree_values)[1:num_steps], ylab = "Log Variance Explained", plot = FALSE)
+    scree_values <- scree_values[which(scree_values != 0)]
+    elbow_id <- findElbow(y = log(scree_values)[1:min(num_steps, length(scree_values))], ylab = "Log Variance Explained", plot = FALSE)
     
     # In case elbow is beyond set of feature genes
     if(elbow_id > length(feature_genes))
         elbow_id = length(feature_genes)
     
-    # Initialise variables to add neighbours
-    elbow_feature_genes <- feature_genes[1:elbow_id]
-    neighbour_feature_genes <- elbow_feature_genes
-    
-    neighbour_fg_list <- as.list(elbow_feature_genes)
-    names(neighbour_fg_list) <- elbow_feature_genes
-    
-    # Get list of GGC
-    ggc_list <- apply(ggc, 2, function(x) {
-        list(x)
-    })
-    ggc_list <- lapply(X = ggc_list, unlist)
-    ggc_list <- lapply(X = ggc_list,
-                       FUN = sort,
-                       decreasing = TRUE)
-    ggc_list <- lapply(ggc_list, function(x) {
-        x[!(names(x) %in% neighbour_feature_genes)]
-    })
-    
-    # Select potential candidates for next neighbour, changed to mclapply for faster computing
-    candidateGGCList <-
-        parallel::mclapply(ggc_list[neighbour_feature_genes], function(x) {
-            x[which.max(x)]
-        })
-    
-    # Progress bar
+    # Guilt-by-association: repeatedly add the gene with the highest
+    # correlation to any gene already in the feature set
     message(" ")
     message("Adding correlated features...")
-    max.ggc <- ggc.rows - length(neighbour_feature_genes)
-    pb <- utils::txtProgressBar(min = 1, max = max.ggc, style = 3)
-    
-    # Adding neighbours of each gene
-    for (i in 1:max.ggc) {
-        
-        # Set progress bar
-        utils::setTxtProgressBar(pb = pb, value = i)
-        
-        # Select potential candidates for next neighbour
-        candidateGGCNames <-
-            unlist(lapply(candidateGGCList, names))
-        
-        candidateGGCVec <-
-            unlist(candidateGGCList, use.names = FALSE)
-        names(candidateGGCVec) <- candidateGGCNames
-        
-        # Select candidate with largest correlation to feature set
-        nearest.index <- which.max(candidateGGCVec)
-        whoseCandidate <- names(candidateGGCList[nearest.index])
-        nearestNeighbour <- candidateGGCVec[nearest.index]
-        
-        # Add new neighbour to feature set, and remove from next neighbour candidate list
-        neighbour_feature_genes <-
-            append(neighbour_feature_genes, names(nearestNeighbour))
-        
-        # Update GGC list
-        ggc_list <- lapply(ggc_list, function(x) {
-            x[!(names(x) == names(nearestNeighbour))]
-        })
-        
-        # Update list of nearest neighbour candidates
-        candidateGGCList <-
-            lapply(ggc_list[neighbour_feature_genes], function(x) {
-                x[which.max(x)]
-            })
+    neighbour_feature_genes <- feature_genes[1:elbow_id]
+    in.set <- genes %in% neighbour_feature_genes
+    best <- apply(ggc[neighbour_feature_genes, , drop = FALSE], 2, max)
+    best[in.set] <- -Inf
+    for (i in seq_len(ggc.rows - length(neighbour_feature_genes))) {
+        j <- which.max(best)
+        neighbour_feature_genes <- c(neighbour_feature_genes, genes[j])
+        in.set[j] <- TRUE
+        best <- pmax(best, ggc[j, ])
+        best[in.set] <- -Inf
     }
-    message(" ")
     message("Done.")
     
     # Return

@@ -1,6 +1,6 @@
 #' @author ranjanb
 #' @title DUBStepR - Obtain a list of feature genes to characterise cell types
-#' @param input.data input gene expression matrix (genes x cells)
+#' @param input.data log-normalised gene expression matrix (genes x cells), or a Seurat object (the "data" layer of the default assay is used)
 #' @param min.cells minimum number of cells to filter genes out
 #' @param species species to use for gene filtering: "human" (default), "mouse" and "rat"
 #' @param optimise.features Determine optimal feature set using density index
@@ -11,11 +11,18 @@
 #'
 #' @importClassesFrom Matrix dgCMatrix
 #' @examples
+#' \donttest{
 #' res <- DUBStepR(input.data = pbmc_norm_small_data)
+#' }
 #' 
 #' @export
 #'
 DUBStepR <- function(input.data, min.cells = 0.05*ncol(input.data), species = "human", optimise.features = TRUE, k = 10, num.pcs = 20, error = 0) {
+    
+    # Accept Seurat objects (Seurat v4 and v5)
+    if (inherits(input.data, "Seurat")) {
+        input.data <- getSeuratData(input.data)
+    }
     
     # Message
     message(" ")
@@ -23,6 +30,9 @@ DUBStepR <- function(input.data, min.cells = 0.05*ncol(input.data), species = "h
     
     # Filter genes
     filt.data <- getFilteredData(data = input.data, min.cells = min.cells, species = species)
+    if (nrow(filt.data) < 3) {
+        stop("Fewer than 3 genes passed filtering. Lower `min.cells` or check the input rownames.")
+    }
     
     # Compute gene-gene correlation matrix
     ggc.out <- getGGC(data = filt.data)
@@ -48,4 +58,20 @@ DUBStepR <- function(input.data, min.cells = 0.05*ncol(input.data), species = "h
     
     # Return DUBStepR output list
     return(dubStepR.out)
+}
+
+#' @title Extract log-normalised data from a Seurat object
+#' @param object Seurat object
+#' @return genes x cells matrix from the "data" layer of the default assay
+#'
+getSeuratData <- function(object) {
+    if (utils::packageVersion("SeuratObject") >= "5.0.0") {
+        data <- SeuratObject::LayerData(object = object, layer = "data")
+    } else {
+        data <- SeuratObject::GetAssayData(object = object, slot = "data")
+    }
+    if (is.null(data) || nrow(data) == 0) {
+        stop("No log-normalised data found. Run Seurat::NormalizeData() first.")
+    }
+    return(data)
 }
